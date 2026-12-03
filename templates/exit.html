@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Hybrid Exit &amp; Payment · ParkLine{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <div>
+    <div class="eyebrow">Step 03 · Departure &amp; Settlement</div>
+    <h1 class="page-title">Hybrid Exit &amp; Payment</h1>
+    <p class="page-subtitle">
+      Itemized ground-floor billing with grace period, peak-hour multiplier, and EV charging settlement.
+    </p>
+  </div>
+  <a href="{{ url_for('page_dashboard') }}" class="btn btn-outline btn-sm">&larr; Back to Bay Map</a>
+</div>
+
+<div id="exit-empty" class="card hidden">
+  <h2 class="card-title">No Active Parking Ticket Found</h2>
+  <p class="page-subtitle" style="margin-bottom: 16px;">
+    Enter a vehicle plate below or start from Driver Onboarding to view an exit bill.
+  </p>
+  <form id="exit-lookup-form" style="display: flex; gap: 10px; max-width: 420px; flex-wrap: wrap;">
+    <input class="input input-mono" id="exit-lookup-plate" placeholder="Enter Plate (e.g. MH12AB1234)" style="flex: 1;" required />
+    <button type="submit" class="btn btn-primary">Look Up Ticket</button>
+  </form>
+</div>
+
+<div id="exit-main" class="grid-exit hidden">
+  <!-- Left: Itemized Bill -->
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <span class="section-label">Itemized Statement</span>
+        <h2 class="card-title">Parking &amp; EV Invoice</h2>
+      </div>
+      <span class="plate-pill" id="exit-plate">—</span>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;">
+      <span class="badge" id="exit-slot-badge">Bay —</span>
+      <span class="badge" id="exit-vtype-badge">—</span>
+      <span class="badge badge-sage hidden" id="exit-ev-slot-badge">EV Charger Used</span>
+      <span class="badge badge-amber hidden" id="exit-autopay-badge">AutoPay Enabled</span>
+    </div>
+
+    <div class="ledger">
+      <div class="ledger-row">
+        <span>Entry Time</span>
+        <span class="mono" id="bill-entry-time">—</span>
+      </div>
+      <div class="ledger-row">
+        <span>Parked Duration</span>
+        <span class="mono" id="bill-duration">0 min</span>
+      </div>
+      <div class="ledger-row is-muted">
+        <span>Grace Period Deducted</span>
+        <span class="mono" id="bill-grace">-15 min</span>
+      </div>
+      <div class="ledger-row">
+        <span>Billable Time &times; Rate (<span id="bill-hourly-rate">₹40/hr</span>)</span>
+        <span class="mono" id="bill-billable-min">0 min</span>
+      </div>
+      <div class="ledger-row is-muted">
+        <span>Peak-Hour Multiplier</span>
+        <span class="mono" id="bill-peak-mult">1.00&times;</span>
+      </div>
+      <div class="ledger-row">
+        <span>Parking Fee</span>
+        <strong class="mono" id="bill-parking-fee">₹0.00</strong>
+      </div>
+      <div class="ledger-row">
+        <span>EV Charging (<span class="mono" id="bill-ev-detail">0.00 kWh</span>)</span>
+        <strong class="mono" id="bill-ev-fee">₹0.00</strong>
+      </div>
+    </div>
+
+    <div class="ledger-total">
+      <span>Total Payable</span>
+      <span class="mono" id="bill-total">₹0.00</span>
+    </div>
+
+    <div class="field-hint" style="margin-top: 8px;" id="bill-engine-note">
+      Calculated via ParkLine billing engine.
+    </div>
+  </section>
+
+  <!-- Right: Gate Status + AutoPay / Exit QR Checkout -->
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <span class="section-label">Exit Barrier Control</span>
+        <h2 class="card-title" id="exit-checkout-title">Checkout &amp; Gate Release</h2>
+      </div>
+      <span class="badge" id="exit-payment-status-badge">PENDING</span>
+    </div>
+
+    <!-- Simulated Exit Gate Visual -->
+    <div class="gate-visual" id="gate-visual" style="margin-bottom: 18px;">
+      <div class="gate-arm-box" aria-hidden="true">
+        <div class="gate-arm"></div>
+        <div class="gate-post"></div>
+      </div>
+      <div style="flex: 1;">
+        <div class="section-label">Simulated Exit Gate</div>
+        <div id="gate-status-text" style="font-family: var(--font-display); font-weight: 700; font-size: 1.15rem;">
+          CLOSED · Payment Required
+        </div>
+        <div id="gate-reason-text" class="field-hint">Complete settlement to raise exit barrier.</div>
+      </div>
+    </div>
+
+    <!-- AutoPay Armed State -->
+    <div id="autopay-armed-box" class="callout callout-sage hidden" style="margin-bottom: 16px;">
+      <strong style="display: block; margin-bottom: 4px;">AutoPay is Armed</strong>
+      <p style="margin: 0 0 12px; font-size: 0.88rem;">
+        As soon as Bay <span class="mono" id="autopay-bay-id">—</span>'s motion sensor detects vehicle departure, AutoPay will settle automatically and open the Exit Gate with no Exit QR needed.
+      </p>
+      <button type="button" id="manual-autopay-btn" class="btn btn-primary btn-sm">
+        Trigger Instant AutoPay Now
+      </button>
+    </div>
+
+    <!-- Exit QR + Card Payment View (When AutoPay is disabled) -->
+    <div id="manual-pay-box" class="hidden">
+      <div class="pay-tabs" role="tablist">
+        <button type="button" class="pay-tab is-active" id="tab-upi" data-method="UPI_QR">Dynamic UPI QR</button>
+        <button type="button" class="pay-tab" id="tab-card" data-method="CARD">Debit / Credit Card</button>
+      </div>
+
+      <div id="panel-upi">
+        <div class="qr-frame">
+          <div id="exit-upi-qr" class="qr-svg-box"></div>
+          <div style="text-align: center;">
+            <div style="font-weight: 600; font-size: 0.92rem;">Scan Exit QR with any UPI App</div>
+            <div class="field-hint mono" id="upi-uri-preview">upi://pay</div>
+          </div>
+          <button type="button" id="confirm-upi-btn" class="btn btn-primary btn-block">
+            Simulate UPI Payment &amp; Open Gate
+          </button>
+        </div>
+      </div>
+
+      <form id="panel-card" class="form-grid hidden">
+        <div class="field">
+          <label class="field-label" for="card_number">Card Number</label>
+          <input class="input mono" id="card_number" type="text" maxlength="19" placeholder="4532 8910 2201 4412" required />
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="card_expiry">Expiry</label>
+            <input class="input mono" id="card_expiry" type="text" maxlength="5" placeholder="08/29" required />
+          </div>
+          <div class="field">
+            <label class="field-label" for="card_cvv">CVV</label>
+            <input class="input mono" id="card_cvv" type="password" maxlength="4" placeholder="123" required />
+          </div>
+        </div>
+        <button type="submit" id="confirm-card-btn" class="btn btn-primary btn-block">
+          Pay by Card &amp; Open Gate
+        </button>
+      </form>
+    </div>
+
+    <!-- Paid Receipt Banner -->
+    <div id="paid-receipt-box" class="callout callout-sage hidden">
+      <strong style="display: block; font-size: 1rem; margin-bottom: 6px;">Payment Confirmed &middot; Exit Gate Open</strong>
+      <p id="paid-summary-text" style="margin: 0 0 12px; font-size: 0.9rem;"></p>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <a href="{{ url_for('page_onboarding') }}?edit=1" class="btn btn-primary btn-sm">Start New Entry</a>
+        <button type="button" onclick="window.print()" class="btn btn-outline btn-sm">Print Receipt</button>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/exit.js') }}"></script>
+{% endblock %}

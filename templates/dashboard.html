@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Bay Allocation &amp; Map · ParkLine{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <div>
+    <div class="eyebrow">Step 02 · Live Bay Assignment</div>
+    <h1 class="page-title">Slot Allocation &amp; Ground-Floor Map</h1>
+    <p class="page-subtitle">
+      Follow the illuminated route from the Entry Gate along the center drive aisle to your allotted bay.
+    </p>
+  </div>
+  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+    <span class="badge badge-sage" id="dash-sync-badge">Live Polling</span>
+    <a href="{{ url_for('page_exit') }}" class="btn btn-amber btn-sm">Proceed to Exit &amp; Pay &rarr;</a>
+  </div>
+</div>
+
+<!-- Missing profile fallback -->
+<div id="dash-no-driver" class="card hidden">
+  <h2 class="card-title">No Active Vehicle Selected</h2>
+  <p class="page-subtitle" style="margin-bottom: 16px;">
+    Start at Driver Onboarding to register your vehicle plate and receive your nearest bay assignment.
+  </p>
+  <a href="{{ url_for('page_onboarding') }}?edit=1" class="btn btn-primary">Go to Onboarding &rarr;</a>
+</div>
+
+<div id="dash-main" class="grid-dashboard hidden">
+  <!-- Left Column: Driver Info, Vehicle Switcher, Allocation Status -->
+  <div class="form-grid">
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <span class="section-label">Saved Driver</span>
+          <h2 class="card-title" id="dash-driver-name">—</h2>
+        </div>
+        <button type="button" id="toggle-switch-btn" class="btn btn-outline btn-sm">
+          Switch Plate / Vehicle
+        </button>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px;">
+        <span class="plate-pill" id="dash-plate">—</span>
+        <span class="badge" id="dash-vtype">—</span>
+        <span class="badge badge-sage hidden" id="dash-ev-badge">EV Requested</span>
+        <span class="badge badge-amber hidden" id="dash-autopay-badge">AutoPay Armed</span>
+      </div>
+
+      <div class="field-hint" id="dash-mobile">—</div>
+
+      <!-- Inline Switch Plate / Vehicle Panel -->
+      <form id="switch-vehicle-form" class="form-grid hidden" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);">
+        <div class="section-label">Change Vehicle or Plate</div>
+        <div class="field">
+          <label class="field-label" for="switch_plate">New Number Plate</label>
+          <input class="input input-mono" id="switch_plate" type="text" required />
+        </div>
+        <div class="segmented">
+          <label class="seg-option">
+            <input type="radio" name="switch_vtype" value="2W" />
+            <span class="seg-card">
+              <span class="seg-title">2W</span>
+              <span class="seg-sub">Two-Wheeler</span>
+            </span>
+          </label>
+          <label class="seg-option">
+            <input type="radio" name="switch_vtype" value="4W" />
+            <span class="seg-card">
+              <span class="seg-title">4W</span>
+              <span class="seg-sub">Four-Wheeler</span>
+            </span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="check-title" style="font-size: 0.85rem;">Needs EV Charger</span>
+          <label class="switch">
+            <input type="checkbox" id="switch_is_ev" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <label class="check-card">
+          <input type="checkbox" id="switch_autopay" />
+          <span class="check-title" style="font-size: 0.85rem;">Enable AutoPay for this trip</span>
+        </label>
+        <div style="display: flex; gap: 8px;">
+          <button type="submit" class="btn btn-primary btn-sm" style="flex: 1;">Update &amp; Reallocate</button>
+          <button type="button" id="cancel-switch-btn" class="btn btn-outline btn-sm">Cancel</button>
+        </div>
+      </form>
+
+      <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+        <button type="button" id="forget-driver-btn" class="btn btn-outline btn-sm">New Driver / Clear Saved</button>
+        <span class="field-hint" id="dash-engine-tag">ACID Lock</span>
+      </div>
+    </section>
+
+    <!-- Allotted Bay Ticket -->
+    <section id="dash-ticket-card" class="card">
+      <div class="card-header">
+        <div>
+          <span class="section-label">Assigned Bay</span>
+          <h2 class="card-title" id="dash-slot-heading" style="font-size: 1.5rem;">Allocating...</h2>
+        </div>
+        <div id="dash-beacon-pill" class="beacon-badge hidden">
+          <span class="beacon-dot"></span> Beacon Blinking
+        </div>
+      </div>
+
+      <div id="dash-status-banner" class="callout callout-sage" style="margin-bottom: 14px;">
+        Finding nearest matching bay...
+      </div>
+
+      <!-- EV Fallback Offer Card -->
+      <div id="ev-fallback-card" class="callout callout-amber hidden" style="margin-bottom: 14px;">
+        <p id="ev-fallback-text" style="margin: 0 0 10px; font-weight: 500;"></p>
+        <button type="button" id="accept-fallback-btn" class="btn btn-amber btn-sm">
+          Accept Standard Bay (₹0 EV Fee)
+        </button>
+      </div>
+
+      <div class="ledger" style="margin: 12px 0;">
+        <div class="ledger-row">
+          <span class="ink-muted">Lane &amp; Rank</span>
+          <strong class="mono" id="dash-lane-rank">—</strong>
+        </div>
+        <div class="ledger-row">
+          <span class="ink-muted">Sensor Status</span>
+          <strong id="dash-sensor-status">—</strong>
+        </div>
+        <div class="ledger-row">
+          <span class="ink-muted">Check-In Time</span>
+          <strong class="mono" id="dash-entry-time">—</strong>
+        </div>
+        <div class="ledger-row">
+          <span class="ink-muted">EV Energy Delivered</span>
+          <strong class="mono" id="dash-ev-kwh">0.00 kWh</strong>
+        </div>
+      </div>
+
+      <a href="{{ url_for('page_exit') }}" id="dash-exit-cta" class="btn btn-primary btn-block">
+        Go to Exit &amp; Billing &rarr;
+      </a>
+    </section>
+  </div>
+
+  <!-- Right Column: Lightweight Ground-Floor Map -->
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <span class="section-label">Single Ground Floor</span>
+        <h2 class="card-title">Lane A &amp; Lane B Navigation Map</h2>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <span class="badge" id="dash-entry-gate-badge">Entry Gate: CLOSED</span>
+        <span class="badge" id="dash-gate-badge">Exit Gate: CLOSED</span>
+      </div>
+    </div>
+
+    <div id="dash-entry-gate-banner" class="callout callout-sage" style="margin-bottom: 14px;">
+      Entry Gate: Checking status...
+    </div>
+
+    <div class="floor-legend">
+      <span class="legend-item"><span class="legend-dot"></span> Available</span>
+      <span class="legend-item"><span class="legend-dot is-yours"></span> Your Assigned Bay + Beacon</span>
+      <span class="legend-item"><span class="legend-dot is-occupied"></span> Occupied</span>
+      <span class="legend-item"><span class="legend-dot is-alert"></span> Sensor Alert</span>
+    </div>
+
+    <div class="floor-map-wrap">
+      <div class="map-stage" id="map-stage">
+        <svg class="nav-svg-overlay" id="nav-svg-overlay" aria-hidden="true"></svg>
+
+        <div class="lane-col" id="lane-a-col">
+          <div class="lane-header-tag">Left Lane · A (Far &uarr; Near &darr;)</div>
+        </div>
+
+        <div class="drive-aisle" id="drive-aisle">
+          <div class="gate-marker" id="map-exit-marker">EXIT<br />GATE</div>
+          <div class="aisle-label">Center Drive Aisle</div>
+          <div class="gate-marker" id="map-entry-marker">ENTRY<br />GATE</div>
+        </div>
+
+        <div class="lane-col" id="lane-b-col">
+          <div class="lane-header-tag">Right Lane · B (Far &uarr; Near &darr;)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Admin &amp; Hardware Simulator · ParkLine{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <div>
+    <div class="eyebrow">Operations &amp; Hardware Twin</div>
+    <h1 class="page-title">Admin &amp; Simulator Control</h1>
+    <p class="page-subtitle">
+      Toggle slot availability, simulate virtual bay motion sensors, adjust EV kWh delivery, and tune live tariff rates.
+    </p>
+  </div>
+  <div id="admin-header-actions" class="{% if not is_admin %}hidden{% endif %}" style="display: flex; gap: 10px; align-items: center;">
+    <span class="badge badge-sage" id="admin-backend-badge">Backend: —</span>
+    <button type="button" id="admin-lock-btn" class="btn btn-outline btn-sm">Lock Admin</button>
+  </div>
+</div>
+
+<!-- Passcode Gate -->
+<section id="admin-gate-card" class="card {% if is_admin %}hidden{% endif %}" style="max-width: 440px; margin: 24px auto;">
+  <div class="card-header">
+    <h2 class="card-title">Passcode Required</h2>
+    <span class="badge">Locked</span>
+  </div>
+  <p class="field-hint" style="margin: 0 0 16px;">
+    Enter the 4-digit operator passcode to unlock ground-floor bay overrides, sensor triggers, and tariff settings.
+  </p>
+  <div id="admin-login-error" class="callout callout-danger hidden" style="margin-bottom: 14px;"></div>
+  <form id="admin-login-form" class="form-grid">
+    <div class="field">
+      <label class="field-label" for="admin-passcode">Admin Passcode</label>
+      <input
+        class="input mono"
+        id="admin-passcode"
+        type="password"
+        inputmode="numeric"
+        maxlength="12"
+        placeholder="Enter passcode"
+        required
+      />
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Unlock Simulator &rarr;</button>
+  </form>
+</section>
+
+<!-- Unlocked Admin Dashboard -->
+<div id="admin-workspace" class="form-grid {% if not is_admin %}hidden{% endif %}" style="gap: 24px;">
+  <!-- Unauthorized Parking & Entry Gate Alerts Banners -->
+  <div id="admin-alerts-banner" class="callout callout-danger hidden" role="alert"></div>
+  <div id="admin-entry-gate-warning" class="callout callout-danger hidden" role="alert"></div>
+
+  <!-- Bento KPI Summary Row -->
+  <div class="bento-kpis">
+    <div class="bento-kpi-card">
+      <span class="section-label">Available Bays</span>
+      <span class="bento-kpi-value mono" id="kpi-available">10 / 10</span>
+      <span class="bento-kpi-sub" id="kpi-available-sub">Ready for allocation</span>
+    </div>
+    <div class="bento-kpi-card">
+      <span class="section-label">Occupied Bays</span>
+      <span class="bento-kpi-value mono" id="kpi-occupied">0</span>
+      <span class="bento-kpi-sub" id="kpi-occupied-sub">Active vehicles</span>
+    </div>
+    <div class="bento-kpi-card">
+      <span class="section-label">EV Energy Metered</span>
+      <span class="bento-kpi-value mono" id="kpi-ev-kwh">0.00 kWh</span>
+      <span class="bento-kpi-sub" id="kpi-ev-fee">₹0.00 live charging</span>
+    </div>
+    <div class="bento-kpi-card">
+      <span class="section-label">Alerts &amp; Barriers</span>
+      <span class="bento-kpi-value mono" id="kpi-alerts">0</span>
+      <span class="bento-kpi-sub" id="kpi-alerts-sub">All sensors normal</span>
+    </div>
+  </div>
+
+  <!-- Top Row: Entry/Exit Gates + Live Tariffs -->
+  <div class="grid-exit">
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <span class="section-label">Hardware Barriers</span>
+          <h2 class="card-title">Main Entry &amp; Exit Gates</h2>
+        </div>
+        <span class="badge" id="admin-entry-verify-badge">Entry: CLOSED</span>
+      </div>
+
+      <!-- Main Entry Gate -->
+      <div class="gate-visual" id="admin-entry-gate-visual" style="margin-bottom: 12px;">
+        <div class="gate-arm-box" aria-hidden="true">
+          <div class="gate-arm"></div>
+          <div class="gate-post"></div>
+        </div>
+        <div style="flex: 1;">
+          <div class="section-label">Main Entry Barrier</div>
+          <div id="admin-entry-gate-status" style="font-family: var(--font-display); font-weight: 700; font-size: 1.08rem;">CLOSED</div>
+          <div id="admin-entry-gate-reason" class="field-hint">—</div>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;">
+        <button type="button" id="admin-check-entry-gate-btn" class="btn btn-primary btn-sm">Verify &amp; Close Entry Gate</button>
+        <button type="button" id="admin-fault-entry-gate-btn" class="btn btn-outline btn-sm">Simulate Gate Stuck</button>
+      </div>
+
+      <!-- Exit Gate -->
+      <div class="gate-visual" id="admin-gate-visual" style="margin-bottom: 12px;">
+        <div class="gate-arm-box" aria-hidden="true">
+          <div class="gate-arm"></div>
+          <div class="gate-post"></div>
+        </div>
+        <div style="flex: 1;">
+          <div class="section-label">Exit Barrier</div>
+          <div id="admin-gate-status" style="font-family: var(--font-display); font-weight: 700; font-size: 1.08rem;">CLOSED</div>
+          <div id="admin-gate-reason" class="field-hint">—</div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <button type="button" id="admin-close-gate-btn" class="btn btn-outline btn-sm">Reset Exit Gate to Closed</button>
+        <span class="field-hint">Sensor 1 &rarr; 0 triggers departure</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <span class="section-label">Dynamic Pricing</span>
+          <h2 class="card-title">Live Tariff Variables</h2>
+        </div>
+        <span class="badge" id="admin-peak-badge">Peak: AUTO</span>
+      </div>
+      <form id="admin-tariff-form" class="form-grid" style="gap: 12px;">
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="t_rate_2w">2W Rate (₹/hr)</label>
+            <input class="input mono" id="t_rate_2w" type="number" step="0.5" min="0" required />
+          </div>
+          <div class="field">
+            <label class="field-label" for="t_rate_4w">4W Rate (₹/hr)</label>
+            <input class="input mono" id="t_rate_4w" type="number" step="0.5" min="0" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="t_ev_rate">EV Rate (₹/kWh)</label>
+            <input class="input mono" id="t_ev_rate" type="number" step="0.5" min="0" required />
+          </div>
+          <div class="field">
+            <label class="field-label" for="t_grace">Grace Period (min)</label>
+            <input class="input mono" id="t_grace" type="number" step="1" min="0" required />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label class="field-label" for="t_peak_mult">Peak Multiplier (&times;)</label>
+            <input class="input mono" id="t_peak_mult" type="number" step="0.05" min="1" required />
+          </div>
+          <div class="field">
+            <label class="field-label" for="t_peak_mode">Peak Mode</label>
+            <select class="input" id="t_peak_mode">
+              <option value="AUTO">AUTO (9–12, 17–21)</option>
+              <option value="ON">FORCE PEAK ON</option>
+              <option value="OFF">FORCE PEAK OFF</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Save Live Tariffs</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- 10-Slot Control Grid -->
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <span class="section-label">10 Ground-Floor Bays</span>
+        <h2 class="card-title">Bay Occupancy, Virtual Sensors &amp; EV kWh</h2>
+      </div>
+      <span class="field-hint">Sensor = 1 on an Available bay triggers an Unauthorized Alert</span>
+    </div>
+    <div id="admin-slots-grid" class="admin-grid"></div>
+  </section>
+
+  <!-- Recent Sessions Ledger -->
+  <section class="card">
+    <div class="card-header">
+      <div>
+        <span class="section-label">Audit Ledger</span>
+        <h2 class="card-title">Recent Parking Sessions</h2>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Plate</th>
+            <th>Bay</th>
+            <th>Type</th>
+            <th>AutoPay</th>
+            <th>Duration</th>
+            <th>EV kWh</th>
+            <th>Total</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="admin-sessions-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

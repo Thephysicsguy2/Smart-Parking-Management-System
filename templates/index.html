@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Driver Onboarding · ParkLine{% endblock %}
+
+{% block content %}
+<div class="page-intro">
+  <div>
+    <div class="eyebrow">Step 01 · Ground-Floor Onboarding</div>
+    <h1 class="page-title">Driver &amp; Vehicle Check-In</h1>
+    <p class="page-subtitle">
+      Confirm your vehicle details to open the main entry barrier and receive the nearest ground-floor bay matching your wheel type and EV preference.
+    </p>
+  </div>
+  <div class="badge badge-sage">10 Ground-Floor Bays · Lanes A &amp; B</div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Driver &amp; Vehicle Details</h2>
+      <span class="section-label">Instant Check-In</span>
+    </div>
+
+    <div id="onboard-error" class="callout callout-danger hidden" role="alert" style="margin-bottom: 16px;"></div>
+
+    <form id="onboarding-form" class="form-grid" novalidate>
+      <div class="form-row-2">
+        <div class="field">
+          <label class="field-label" for="full_name">Full Name</label>
+          <input
+            class="input"
+            id="full_name"
+            name="full_name"
+            type="text"
+            autocomplete="name"
+            placeholder="e.g. Aarav Sharma"
+            required
+          />
+        </div>
+        <div class="field">
+          <label class="field-label" for="mobile">Mobile Number</label>
+          <input
+            class="input"
+            id="mobile"
+            name="mobile"
+            type="tel"
+            inputmode="tel"
+            autocomplete="tel"
+            placeholder="e.g. +91 98765 43210"
+            required
+          />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="plate_number">Vehicle Number Plate</label>
+        <input
+          class="input input-mono"
+          id="plate_number"
+          name="plate_number"
+          type="text"
+          autocomplete="off"
+          placeholder="e.g. MH12AB1234"
+          required
+        />
+        <span class="field-hint">Normalized automatically without spaces for fast gate &amp; AutoPay recognition.</span>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Vehicle Type</span>
+        <div class="segmented" role="radiogroup" aria-label="Vehicle Type">
+          <label class="seg-option">
+            <input type="radio" name="vehicle_type" value="2W" />
+            <span class="seg-card">
+              <span class="seg-title">2W · Two-Wheeler</span>
+              <span class="seg-sub">Bays 1A, 2A, 3A, 4B, 5B</span>
+            </span>
+          </label>
+          <label class="seg-option">
+            <input type="radio" name="vehicle_type" value="4W" checked />
+            <span class="seg-card">
+              <span class="seg-title">4W · Four-Wheeler</span>
+              <span class="seg-sub">Bays 1B, 2B, 3B, 4A, 5A</span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <span class="check-title">Electric Vehicle (EV Charger Needed)</span>
+          <span class="check-desc">Prioritizes bays equipped with EV chargers (3A, 2B, 3B, 5B).</span>
+        </div>
+        <label class="switch" aria-label="Electric Vehicle Toggle">
+          <input type="checkbox" id="is_ev" name="is_ev" />
+          <span class="switch-slider"></span>
+        </label>
+      </div>
+
+      <div class="form-row-2">
+        <label class="check-card">
+          <input type="checkbox" id="remember_me" name="remember_me" />
+          <span>
+            <span class="check-title">Remember Me</span>
+            <span class="check-desc">Save profile locally so repeat visits skip straight to Bay Map.</span>
+          </span>
+        </label>
+
+        <label class="check-card">
+          <input type="checkbox" id="autopay_enabled" name="autopay_enabled" />
+          <span>
+            <span class="check-title">Enable AutoPay</span>
+            <span class="check-desc">Auto-charge and open Exit Gate on sensor departure without Exit QR.</span>
+          </span>
+        </label>
+      </div>
+
+      <button type="submit" id="onboard-submit" class="btn btn-primary btn-block">
+        Find Nearest Available Bay &rarr;
+      </button>
+    </form>
+  </section>
+
+  <aside class="form-grid">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Live Ground-Floor Snapshot</h2>
+        <span class="badge" id="entry-live-badge">Syncing...</span>
+      </div>
+      <div id="entry-availability-summary" class="form-grid" style="gap: 10px;">
+        <p class="field-hint">Checking live bay availability across Lane A &amp; Lane B...</p>
+      </div>
+    </div>
+
+    <div class="card card-compact">
+      <div class="card-header" style="margin-bottom: 12px;">
+        <h2 class="card-title" style="font-size: 1rem;">Live Tariffs &amp; Entry Barrier</h2>
+        <span class="badge" id="entry-gate-pill">Entry Gate: —</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;" id="entry-rate-pills">
+        <span class="badge badge-amber" id="entry-tariff-pill">Loading tariffs...</span>
+      </div>
+      <p id="entry-gate-note" class="field-hint" style="margin: 0;">
+        Main entry barrier opens upon check-in and closes automatically after entry.
+      </p>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/onboarding.js') }}"></script>
+{% endblock %}

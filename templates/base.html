@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}ParkLine Ground · Smart Vehicle Parking{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="{{ url_for('page_onboarding') }}" class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">
+          <span class="brand-name">ParkLine</span>
+          <span class="brand-sub">Ground Floor · 10 Bays</span>
+        </span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="{{ url_for('page_onboarding') }}?edit=1" class="nav-link {% if active_page == 'onboarding' %}is-active{% endif %}">
+          <span class="nav-step">01</span> Onboarding
+        </a>
+        <a href="{{ url_for('page_dashboard') }}" class="nav-link {% if active_page == 'dashboard' %}is-active{% endif %}">
+          <span class="nav-step">02</span> Bay Map
+        </a>
+        <a href="{{ url_for('page_exit') }}" class="nav-link {% if active_page == 'exit' %}is-active{% endif %}">
+          <span class="nav-step">03</span> Exit &amp; Pay
+        </a>
+        {% if active_page == 'admin' %}
+        <span class="nav-link nav-admin is-active">Admin</span>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ParkLine Smart Ground-Floor Parking System</span>
+      <span class="footer-meta">Lanes A &amp; B · ACID Slot Allocation · Hybrid AutoPay &amp; Exit QR</span>
+    </div>
+  </footer>
+
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
